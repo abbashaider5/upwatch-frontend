@@ -23,6 +23,7 @@ const update = registerWorker(() => toast.info('UpWatch update available', {
 }), () => {});
 navigator.serviceWorker?.addEventListener('message', ({ data }) => {
   if (data?.type === 'UPWATCH_PUSH') toast(data.title, { description: data.body,
+    classNames: { toast: 'upwatch-alert-toast', actionButton: 'upwatch-alert-action' },
     action: { label: 'Open', onClick: () => location.assign(data.path) } });
 });
 const WebsiteDetail = lazy(() => import('./website-detail.jsx').then(module => ({ default: module.WebsiteDetail })));

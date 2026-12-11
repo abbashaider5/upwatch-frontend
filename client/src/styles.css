@@ -12,6 +12,17 @@
   --header: #e1e8ef;
 }
 body { margin: 0; min-width: 280px; }
+[data-sonner-toast].upwatch-alert-toast {
+  background: var(--panel);
+  color: var(--navy);
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  box-shadow: none;
+}
+[data-sonner-toast].upwatch-alert-toast .upwatch-alert-action {
+  background: var(--blue);
+  color: var(--panel);
+}
 a { color: #154779; text-decoration: underline; text-underline-offset: 2px; }
 button, summary, select { cursor: pointer; }
 button:disabled { cursor: not-allowed; opacity: .55; }
