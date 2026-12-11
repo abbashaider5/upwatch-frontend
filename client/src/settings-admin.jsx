@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Clock, Copy } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, date, dateFields, ms, queryString, useAction, useData } from './api.js';
-import { BadgeLink, deliveryName, Pager, QueryState, Records } from './components.jsx';
+import { BadgeLink, deliveryName, Loading, Pager, QueryState, Records } from './components.jsx';
 import { TimeFilters } from './site-controls.jsx';
 
 async function copy(value) {
@@ -23,7 +23,7 @@ export function SchedulerSettings({ user }) {
     toast.success('Scheduler ran successfully · ' + result.checked + ' checks');
   });
   return <section className="panel" id="scheduler"><h2><Clock size={20}/>Scheduler</h2>
-    <QueryState query={query}>{data => {
+    <QueryState query={query} loading="Loading scheduler configuration…">{data => {
       const endpoint = data.origin ? data.origin + '/api/cron/check-websites' : '';
       const fields = { Status: data.configured ? 'Configured' : 'Token required',
         Health: Date.now() - +new Date(data.lastSuccessfulAt) < 180000 ? 'Healthy' : 'Inactive',
@@ -45,7 +45,7 @@ export function SchedulerSettings({ user }) {
           <div className="form-grid">{Object.entries({ userLimit: ['Maximum accounts', 1, 20], userWebsiteLimit: ['Websites per account', 1, 20],
             activeWebsiteLimit: ['Deployment active website limit', 1, 30], notificationRetentionDays: ['Notification retention (days)', 7, 90] }).map(([key, [label, min, max]]) =>
             <label key={key}>{label}<input type="number" name={key} min={min} max={max} defaultValue={data.limits[key]} required/></label>)}</div>
-          <button className="button primary" disabled={save.isPending}>Save configuration</button>
+          <button className="button primary" disabled={save.isPending}>{save.isPending ? <Loading label="Saving scheduler configuration…" inline/> : 'Save configuration'}</button>
         </form>
         {endpoint && <label>Scheduler endpoint<input value={endpoint} readOnly/></label>}
         {secret && <><label>Authorization header value<input value={'Bearer ' + secret} readOnly/></label><small>Copy this token before leaving the section.</small></>}
@@ -55,7 +55,7 @@ export function SchedulerSettings({ user }) {
           }}>{data.configured ? 'Rotate scheduler token' : 'Generate scheduler token'}</button>
           <button className="button" disabled={!endpoint} onClick={() => copy(endpoint)}><Copy size={15}/>Copy endpoint</button>
           <button className="button" disabled={!secret} onClick={() => copy('Bearer ' + secret)}><Copy size={15}/>Copy Authorization value</button>
-          <button className="button" disabled={!data.configured || test.isPending} onClick={() => test.mutate()}>Test scheduler</button>
+          <button className="button" disabled={!data.configured || test.isPending} onClick={() => test.mutate()}>{test.isPending ? <Loading label="Testing scheduler…" inline/> : 'Test scheduler'}</button>
         </div>
       </>;
     }}</QueryState></section>;
@@ -73,7 +73,7 @@ export function DeliveryHistory({ user }) {
             {options.map(option => <option key={option} value={option}>{key === 'status' ? deliveryName(option) : option}</option>)}</select></label>)}
       <TimeFilters from={filters.from} to={filters.to} onFrom={value => update('from', value)} onTo={value => update('to', value)}/>
     </div>
-    <QueryState query={query}>{data => <><Records columns={['Website', 'Type', 'Channel', 'Recipient', 'Date', 'Status', 'Failure reason']}
+    <QueryState query={query} loading="Loading notification history…">{data => <><Records columns={['Website', 'Type', 'Channel', 'Recipient', 'Date', 'Status', 'Failure reason']}
       rows={data.items.map(item => [item._id, <BadgeLink id={item.websiteId}>{item.websiteName || '—'}</BadgeLink>, item.notificationType, item.channel,
         item.recipient, date(item.createdAt, user.timezone), deliveryName(item.status), item.errorMessage || '—'])}/>
       <Pager data={data} setPage={value => update('page', value)}/></>}</QueryState>

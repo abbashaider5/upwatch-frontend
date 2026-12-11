@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Activity, AlertCircle, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Activity, AlertCircle, ChevronLeft, ChevronRight, LoaderCircle, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export function Logo() {
@@ -9,11 +9,16 @@ export function Status({ status }) {
   return <span className={'status status-' + status?.toLowerCase()}><i/>{status === 'UP' ? 'Up' : status === 'DOWN' ? 'Down' :
     status ? status.slice(0, 1).toUpperCase() + status.slice(1).toLowerCase() : 'Pending'}</span>;
 }
-export function QueryState({ query, children }) {
-  if (query.isPending) return <div className="skeleton" role="status" aria-label="Loading"/>;
+export function Loading({ label = 'Loading…', inline = false }) {
+  return <span className={inline ? 'loading-inline' : 'loading-state'} role="status">
+    <LoaderCircle className="loading-spinner" size={inline ? 15 : 19} aria-hidden="true"/>{label}
+  </span>;
+}
+export function QueryState({ query, children, loading = 'Loading data…' }) {
+  if (query.isPending) return <Loading label={query.fetchStatus === 'paused' ? 'Waiting for connection…' : loading}/>;
   if (query.isError) return <div className="notice error" role="alert"><AlertCircle size={18}/><span>{query.error.message}</span>
     <button className="button" onClick={() => query.refetch()}>Retry</button></div>;
-  return children(query.data);
+  return <>{query.isFetching && <Loading label="Refreshing…" inline/>}{children(query.data)}</>;
 }
 export function Metric({ label, value, icon: Icon, tone = 'purple' }) {
   return <div className="metric"><span className={'tile-icon ' + tone}><Icon size={19}/></span><div><span>{label}</span><strong>{value}</strong></div></div>;

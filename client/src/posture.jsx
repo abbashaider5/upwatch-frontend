@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useOutletContext, useParams } from 'react-router-dom';
 import { Bug, Globe, Lock, Printer, Server, Shield, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { api, date, dateFields, queryString, useAction, useData } from './api.js';
-import { Metric, Modal, PageHeading, Pager, QueryState, Records } from './components.jsx';
+import { Loading, Metric, Modal, PageHeading, Pager, QueryState, Records } from './components.jsx';
 
 const tabs = [['Overview', Shield], ['Ports', Server], ['Attack indicators', Bug], ['Headers & SSL', Lock], ['DNS & domain', Globe]];
 const PostureCharts = lazy(() => import('./posture-charts.jsx'));
@@ -174,7 +174,7 @@ function ReportContent({ id, user, compact = false }) {
     const { doc, fileName } = createSecurityPdf(report, data.websiteName, data.url, user.timezone);
     doc.save(fileName);
   });
-  return <QueryState query={site}>{data => {
+  return <QueryState query={site} loading="Loading security report…">{data => {
     const report = selected ? historical.data?.report : data.report;
     const prior = compare.data?.report;
     const difference = report?.score != null && prior?.score != null && report.scoreVersion === prior.scoreVersion &&
@@ -188,7 +188,7 @@ function ReportContent({ id, user, compact = false }) {
     return <div className="posture-content">
       <div className="button-row posture-controls">
         <button className="button primary" disabled={!data.enabled || scan.isPending || data.status === 'scanning' || Date.parse(data.cooldownUntil) > Math.max(now, Date.now())}
-          onClick={() => scan.mutate()}>{scan.isPending || data.status === 'scanning' ? 'Scanning…' : 'Rescan'}</button>
+          onClick={() => scan.mutate()}>{scan.isPending || data.status === 'scanning' ? <Loading label="Running security scan…" inline/> : 'Rescan'}</button>
         <button className="button" disabled={!website.data} onClick={() => setEditing(true)}>Scan settings</button>
         {report && <button className="button" disabled={download.isPending} onClick={() => download.mutate({ report, data })}>Export PDF</button>}
         {report && <button className="button" onClick={() => printReport(report, data.url)}><Printer size={15}/>Print</button>}
@@ -196,7 +196,7 @@ function ReportContent({ id, user, compact = false }) {
       </div>
       {editing && <SiteSecuritySettings id={id} config={website.data} enabled={data.enabled} onClose={() => setEditing(false)}/>}
       {data.cooldownUntil && Date.parse(data.cooldownUntil) > Date.now() && <small>Manual scan cooldown ends {date(data.cooldownUntil, user.timezone)}.</small>}
-      {selected && historical.isError && <QueryState query={historical}/>}
+      {selected && (historical.isPending || historical.isError) && <QueryState query={historical} loading="Loading selected report…"/>}
       {report ? <>
         <nav className="tabs posture-controls" aria-label="Security report sections">{tabs.map(([label, Icon], index) => <button
           className="button" key={label} aria-pressed={tab === index} onClick={() => setTab(index)}><Icon size={15}/>{label}</button>)}</nav>
@@ -208,7 +208,7 @@ function ReportContent({ id, user, compact = false }) {
       {!compact && <div className="posture-controls"><h3>Stored reports</h3>
         <div className="filters"><label>From<input type="date" value={from} onChange={event => { setFrom(event.target.value); setHistoryPage(1); }}/></label>
           <label>Through<input type="date" value={to} onChange={event => { setTo(event.target.value); setHistoryPage(1); }}/></label></div>
-        <QueryState query={history}>{historyData => <>
+        <QueryState query={history} loading="Loading stored reports…">{historyData => <>
           {selected && <button className="button" onClick={() => setSelected('')}>Return to latest</button>}
           {prior && <div className="posture-section">
             <div className="notice info">Compared with {date(prior.scannedAt, user.timezone)} · {difference == null ? 'Scores are not comparable at this coverage or version' : (difference > 0 ? '+' : '') + difference + ' points'}</div>
@@ -216,7 +216,7 @@ function ReportContent({ id, user, compact = false }) {
             {cleared.length > 0 && <p>Absent from this report · {cleared.join(', ')}</p>}
             {changed.length > 0 && <p>Changed severity · {changed.join(', ')}</p>}
           </div>}
-          {comparison && compare.isError && <QueryState query={compare}/>}
+          {comparison && (compare.isPending || compare.isError) && <QueryState query={compare} loading="Loading comparison report…"/>}
           <Records columns={['Scanned', 'Score', 'Coverage', 'Findings', 'Status', 'Actions']} rows={historyData.items.map(item => [
             item._id, date(item.scannedAt, user.timezone), scoreText(item), item.coverage + '%',
             (item.summary?.criticalChecks || 0) + ' critical / ' + (item.summary?.warningChecks || 0) + ' warnings', item.scanStatus,
@@ -279,7 +279,7 @@ export function SecurityDashboard() {
             site.securityScanStatus || 'pending', date(site.lastSecurityScanAt, user.timezone) + ' / ' + date(site.nextSecurityScanAt, user.timezone),
             <Link to={securityPath(site._id)}>View report</Link>,
           ])} empty="No websites match these filters. Enable monitoring in a website’s scan settings."/></section>
-        {data.websites.length ? <Suspense fallback={<div className="skeleton" aria-label="Loading security charts"/>}>
+        {data.websites.length ? <Suspense fallback={<Loading label="Loading security charts…"/>}>
           <PostureCharts distribution={distribution} trend={data.trend}/>
         </Suspense> : <Link className="button" to="/dashboard">Enable security monitoring</Link>}
       </>;

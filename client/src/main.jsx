@@ -9,7 +9,7 @@ import { Activity, Bell, Download, Eye, EyeOff, LayoutDashboard, LogOut, Setting
 import { Toaster, toast } from 'sonner';
 
 import { api, useAction, useData } from './api.js';
-import { Logo, Modal, QueryState } from './components.jsx';
+import { Loading, Logo, Modal, QueryState } from './components.jsx';
 import { Dashboard, Incidents } from './monitoring.jsx';
 import { SecurityDashboard, SecurityReportPage } from './posture.jsx';
 import { Settings } from './settings.jsx';
@@ -136,7 +136,7 @@ function Access({ register = false }) {
           <small className="field-error">{errors.confirm?.message}</small></label></> :
         <label className="checkbox"><input type="checkbox" {...field('remember')}/>Remember me</label>}
       {action.isError && <small role="alert" className="field-error">{action.error.message}</small>}
-      <button className="button primary wide" disabled={action.isPending}>{action.isPending ? 'Please wait…' : register ? 'Create account' : 'Sign in'}</button>
+      <button className="button primary wide" disabled={action.isPending}>{action.isPending ? <Loading label={register ? 'Creating account…' : 'Signing in…'} inline/> : register ? 'Create account' : 'Sign in'}</button>
     </form><p>{register ? 'Already registered?' : 'New to UpWatch?'} <Link to={register ? '/login' : '/register'}>{register ? 'Sign in' : 'Create an account'}</Link></p>
   </div></section></div>;
 }
@@ -154,14 +154,14 @@ function Application() {
     },
   });
   const publicPage = pathname === '/login' || pathname === '/register';
-  if (auth.isPending && !publicPage) return <div className="auth-loading"><Logo/><div className="skeleton"/></div>;
+  if (auth.isPending && !publicPage) return <div className="auth-loading"><Logo/><Loading label="Checking your session…"/></div>;
   if (auth.isError && !auth.data && !publicPage) return <div className="auth-loading"><Logo/><QueryState query={auth}/></div>;
   const user = auth.data?.user;
   return <Routes>
     <Route path="/login" element={user ? <Navigate to="/dashboard" replace/> : <Access key="login"/>}/>
     <Route path="/register" element={user ? <Navigate to="/dashboard" replace/> : <Access key="register" register/>}/>
     <Route element={user ? <Frame user={user}/> : <Navigate to="/login" replace/>}>
-      <Route path="/dashboard" element={<Dashboard/>}/><Route path="/websites/:id" element={<Suspense fallback={<div className="skeleton" aria-label="Loading website"/>}><WebsiteDetail/></Suspense>}/>
+      <Route path="/dashboard" element={<Dashboard/>}/><Route path="/websites/:id" element={<Suspense fallback={<Loading label="Loading website details…"/>}><WebsiteDetail/></Suspense>}/>
       <Route path="/incidents" element={<Incidents/>}/><Route path="/settings" element={<Settings/>}/>
       <Route path="/security" element={<SecurityDashboard/>}/><Route path="/websites/:id/security" element={<SecurityReportPage/>}/>
     </Route>

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowUpRight, Bell, Clock, Globe2, Mail } from 'lucide-react';
 import { api, date, intervalLabel, intervals, ms, pct, relative, useAction } from './api.js';
-import { Modal, Records, Status } from './components.jsx';
+import { Loading, Modal, Records, Status } from './components.jsx';
 import { SecurityBadge } from './posture.jsx';
 
 const localDate = value => {
@@ -45,7 +45,7 @@ export function SiteEditor({ site, preferences, user, close }) {
         <label>Ends<input name="end" type="datetime-local" defaultValue={localDate(site?.maintenance?.end)} required/></label>
       </div><label>Reason<input name="reason" defaultValue={site?.maintenance?.reason} required maxLength={300}/></label></>}
       {save.isError && <small className="field-error">{save.error.message}</small>}
-      <div className="button-row end"><button type="button" className="button" onClick={close}>Cancel</button><button className="button primary" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Save website'}</button></div>
+      <div className="button-row end"><button type="button" className="button" onClick={close}>Cancel</button><button className="button primary" disabled={save.isPending}>{save.isPending ? <Loading label="Saving website…" inline/> : 'Save website'}</button></div>
     </form>
   </Modal>;
 }
@@ -57,7 +57,7 @@ export function SiteActions({ site, edit, detail = false }) {
   const busy = action.isPending;
   return <div className="button-row">
     {!detail && <Link className="button small primary-soft" to={'/websites/' + site._id}>View details <ArrowUpRight size={14}/></Link>}
-    <button className="button small" disabled={busy || !site.isActive || site.status === 'MAINTENANCE'} onClick={() => action.mutate('check')}>{busy && action.variables === 'check' ? 'Checking…' : 'Check now'}</button>
+    <button className="button small" disabled={busy || !site.isActive || site.status === 'MAINTENANCE'} onClick={() => action.mutate('check')}>{busy && action.variables === 'check' ? <Loading label="Checking website…" inline/> : 'Check now'}</button>
     <button className="button small" onClick={() => edit(site)}>Edit</button>
     <button className="button small" disabled={busy} onClick={() => action.mutate(site.isActive ? 'pause' : 'resume')}>{site.isActive ? 'Pause' : 'Resume'}</button>
     <button className="button small danger" onClick={() => setConfirm(true)}>Delete</button>

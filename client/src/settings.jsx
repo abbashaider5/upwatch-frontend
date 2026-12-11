@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { useLocation, useOutletContext } from 'react-router-dom';
 import { Bell, Mail, Monitor, Settings as Cog, ShieldCheck, UserRound } from 'lucide-react';
 import { api, date, intervalLabel, intervals, useAction, useData } from './api.js';
-import { PageHeading, QueryState, Records } from './components.jsx';
-import { enableDevice, pushSupported, removeDevice, savedDevice } from './push.js';
+import { Loading, PageHeading, QueryState, Records } from './components.jsx';
+import { enableDevice, pushSupported, removeDevice, savedDevice, validateFirebaseWebConfig } from './push.js';
 import { DeliveryHistory, SchedulerSettings } from './settings-admin.jsx';
 import { PostureSettings } from './posture-settings.jsx';
 
@@ -24,7 +24,7 @@ function Profile({ user }) {
         <label>Email address<input name="email" type="email" defaultValue={user.email} required/></label>
         <label>Timezone<select name="timezone" defaultValue={user.timezone}>{zones.map(zone => <option key={zone}>{zone}</option>)}</select></label>
         <label>Current password to change email<input name="currentPassword" type="password" autoComplete="current-password"/></label>
-        <button className="button primary" disabled={profile.isPending}>Save profile</button>
+        <button className="button primary" disabled={profile.isPending}>{profile.isPending ? <Loading label="Saving profile…" inline/> : 'Save profile'}</button>
       </form>
     </section>
     <section className="panel"><h2><ShieldCheck size={20}/>Change password</h2>
@@ -35,7 +35,7 @@ function Profile({ user }) {
       }}>
         <label>Current password<input name="currentPassword" type="password" required autoComplete="current-password"/></label>
         <label>New password<input name="password" type="password" required minLength={12} autoComplete="new-password"/></label>
-        <button className="button primary" disabled={password.isPending}>Change password</button>
+        <button className="button primary" disabled={password.isPending}>{password.isPending ? <Loading label="Changing password…" inline/> : 'Change password'}</button>
       </form>
     </section>
   </>;
@@ -68,8 +68,8 @@ function Email({ config, user }) {
       <div className="form-grid"><label>Sender name<input name="fromName" defaultValue={config.fromName} required maxLength={100}/></label>
         <label>Sender email<input name="fromEmail" type="email" defaultValue={config.fromEmail} placeholder="alerts@yourdomain.com"/></label></div>
       <Toggle name="enabled" checked={config.enabled}>Enable email alerts</Toggle>
-      <div className="button-row"><button className="button primary" disabled={save.isPending}>Save email settings</button>
-        <button type="button" className="button" disabled={!config.configured || test.isPending} onClick={() => test.mutate()}>Send test email</button></div>
+      <div className="button-row"><button className="button primary" disabled={save.isPending}>{save.isPending ? <Loading label="Saving email settings…" inline/> : 'Save email settings'}</button>
+        <button type="button" className="button" disabled={!config.configured || test.isPending} onClick={() => test.mutate()}>{test.isPending ? <Loading label="Sending test email…" inline/> : 'Send test email'}</button></div>
     </form>
     <form className="setting-form divide" onSubmit={event => {
       event.preventDefault();
@@ -85,7 +85,7 @@ function Email({ config, user }) {
     </form>
   </section>;
 }
-const firebaseFields = { apiKey: 'Firebase API key', authDomain: 'Auth domain', projectId: 'Project ID', messagingSenderId: 'Messaging sender ID', appId: 'App ID' };
+const firebaseFields = { apiKey: 'Firebase Web API key', authDomain: 'Auth domain', projectId: 'Project ID', messagingSenderId: 'Messaging sender ID', appId: 'App ID' };
 function Push({ config, user }) {
   const devices = useData('/devices');
   const local = savedDevice(user);
@@ -97,7 +97,10 @@ function Push({ config, user }) {
     pushSupported().then(value => { if (active) setSupported(value); }, () => { if (active) setSupported(false); });
     return () => { active = false; };
   }, []);
-  const save = saveAction('firebase', 'Firebase settings saved');
+  const save = useAction(input => {
+    validateFirebaseWebConfig(input.publicConfig);
+    return api('/settings/firebase', 'PATCH', input);
+  }, 'Firebase settings saved');
   const enable = useAction(() => enableDevice(config, user), 'Device registered');
   const remove = useAction(id => removeDevice(id, config, user), 'Device removed');
   const test = useAction(() => api('/settings/test-push', 'POST', { deviceId: registered?._id }), 'Firebase accepted the test push');
@@ -116,6 +119,8 @@ function Push({ config, user }) {
       <div className="form-grid">{Object.entries(firebaseFields).map(([key, label]) =>
         <label key={key}>{label}<input name={key} defaultValue={config.publicConfig[key]} required/></label>)}
         <label>VAPID public key<input name="vapidKey" defaultValue={config.vapidKey} required/></label></div>
+      <small>Copy apiKey from Firebase → Project settings → Your apps → your Web app → SDK setup and configuration.</small>
+      {save.isError && <p className="field-error" role="alert">{save.error.message}</p>}
       <label>Service account JSON<textarea rows={4} value={service} onChange={event => setService(event.target.value)} placeholder={config.configured ? 'Service account saved' : 'Paste the service account JSON'} autoComplete="off"/></label>
       <label>Upload service account<input type="file" accept=".json,application/json" onChange={async event => {
         const file = event.target.files[0];
@@ -124,18 +129,19 @@ function Push({ config, user }) {
       }}/></label>
       {config.configured && <Toggle name="remove">Remove saved service account</Toggle>}
       <Toggle name="enabled" checked={config.enabled}>Enable push alerts</Toggle>
-      <button className="button primary" disabled={save.isPending}>Save Firebase settings</button>
+      <button className="button primary" disabled={save.isPending}>{save.isPending ? <Loading label="Saving Firebase settings…" inline/> : 'Save Firebase settings'}</button>
     </form>
-    <div className="divide"><p>Permission · {permission} · {registered ? 'Current device registered' : 'Current device unregistered'}</p>
+    <div className="divide">{supported === null && <Loading label="Checking push support…" inline/>}<p>Permission · {permission} · {registered ? 'Current device registered' : 'Current device unregistered'}</p>
       <p>Last successful test · {date(config.lastSuccessfulTest, user.timezone)}</p>
       <div className="button-row">
-        <button className="button primary" disabled={!config.configured || !supported || permission === 'denied' || enable.isPending} onClick={() => enable.mutate()}>Enable notifications</button>
-        <button className="button" disabled={!registered || test.isPending} onClick={() => test.mutate()}>Test push notification</button>
+        <button className="button primary" disabled={!config.configured || !supported || permission === 'denied' || enable.isPending} onClick={() => enable.mutate()}>{enable.isPending ? <Loading label="Registering this device…" inline/> : 'Enable notifications'}</button>
+        <button className="button" disabled={!registered || test.isPending} onClick={() => test.mutate()}>{test.isPending ? <Loading label="Sending test push…" inline/> : 'Test push notification'}</button>
         {registered && <button className="button danger" onClick={() => remove.mutate(registered._id)}>Remove current device</button>}
       </div>
+      {enable.isError && <p className="field-error" role="alert">{enable.error.message}</p>}
     </div></section>
     <section className="panel" id="devices"><h2><Monitor size={20}/>Registered devices</h2>
-      <QueryState query={devices}>{data => <><p>{data.items.length} registered devices</p><Records columns={['Browser', 'Type', 'Registered', 'Last active', 'Actions']}
+      <QueryState query={devices} loading="Loading registered devices…">{data => <><p>{data.items.length} registered devices</p><Records columns={['Browser', 'Type', 'Registered', 'Last active', 'Actions']}
         rows={data.items.map(item => [item._id, item.browser, item.deviceType, date(item.createdAt, user.timezone), date(item.lastActiveAt, user.timezone),
           <button className="button small danger" disabled={remove.isPending} onClick={() => remove.mutate(item._id)}>Remove</button>])}/></>}</QueryState>
     </section>
@@ -157,7 +163,7 @@ function General({ data }) {
       <label>Alert delivery<select name="behavior" defaultValue={data.notificationChannelBehavior}>
         <option value="both">Send through both enabled channels</option><option value="fallback">Use email if push is unavailable or rejected</option></select></label>
       <small>FCM acceptance means Firebase accepted the request. It does not confirm that the recipient saw the notification.</small>
-      <button className="button primary" disabled={save.isPending}>Save monitoring defaults</button>
+      <button className="button primary" disabled={save.isPending}>{save.isPending ? <Loading label="Saving monitoring defaults…" inline/> : 'Save monitoring defaults'}</button>
     </form>
   </section>;
 }
@@ -172,7 +178,7 @@ export function Settings() {
   return <><PageHeading title="Settings" description="Manage your account, alert channels, and monitoring defaults."/>
     <nav className="tabs" aria-label="Settings sections">{Object.entries(available).map(([key, label]) =>
       <a key={key} href={'#' + key} aria-current={section === key ? 'page' : undefined}>{label}</a>)}</nav>
-    <QueryState query={query}>{data => {
+    <QueryState query={query} loading="Loading settings…">{data => {
       if (section === 'profile') return <Profile user={user}/>;
       if (section === 'email') return <Email config={data.email} user={user}/>;
       if (section === 'push') return <Push config={data.firebase} user={user}/>;

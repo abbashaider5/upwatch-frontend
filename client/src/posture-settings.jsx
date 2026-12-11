@@ -1,6 +1,6 @@
 import { Shield } from 'lucide-react';
 import { api, useAction, useData } from './api.js';
-import { QueryState } from './components.jsx';
+import { Loading, QueryState } from './components.jsx';
 
 const toggles = {
   securityMonitoringEnabled: 'Enable security monitoring',
@@ -14,7 +14,7 @@ export function PostureSettings() {
   const save = useAction(body => api('/settings/security', 'PATCH', body), 'Security preferences saved');
   const test = useAction(() => api('/settings/security/test-reputation', 'POST', {}), 'Google Safe Browsing connection verified');
   return <section className="panel"><h2><Shield size={19}/>Security monitoring</h2>
-    <QueryState query={query}>{data => <>
+    <QueryState query={query} loading="Loading security preferences…">{data => <>
       <p>{data.usage.enabled} websites enabled · {data.usage.today} reports today · {data.usage.reports} stored reports</p>
       <p>Google Safe Browsing · {data.reputationConfigured ? 'API key saved' : 'Not configured'}</p>
       <form className="setting-form" onSubmit={event => {
@@ -45,8 +45,8 @@ export function PostureSettings() {
         <label>Google Safe Browsing API key<input name="key" type="password" autoComplete="off" placeholder={data.reputationConfigured ? 'Key saved' : 'Optional'}/></label>
         <label className="checkbox"><input type="checkbox" name="remove-key"/>Remove saved reputation key</label>
         <small>Google Safe Browsing is intended for non-commercial use. Enabling it sends the monitored URL to Google.</small>
-        <div className="button-row"><button className="button primary" disabled={save.isPending}>Save security preferences</button>
-          <button type="button" className="button" disabled={test.isPending || !data.reputationConfigured} onClick={() => test.mutate()}>Test reputation connection</button></div>
+        <div className="button-row"><button className="button primary" disabled={save.isPending}>{save.isPending ? <Loading label="Saving security preferences…" inline/> : 'Save security preferences'}</button>
+          <button type="button" className="button" disabled={test.isPending || !data.reputationConfigured} onClick={() => test.mutate()}>{test.isPending ? <Loading label="Testing reputation connection…" inline/> : 'Test reputation connection'}</button></div>
       </form>
     </>}</QueryState>
   </section>;

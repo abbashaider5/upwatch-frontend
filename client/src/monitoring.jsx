@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import { Activity, AlertTriangle, Bell, Check, Clock, Gauge, Globe2, Mail, Pause, Plus, Search, X } from 'lucide-react';
 import { date, dateFields, duration, ms, pct, queryString, useData } from './api.js';
-import { BadgeLink, deliveryName, Metric, PageHeading, Pager, QueryState, Records } from './components.jsx';
+import { BadgeLink, deliveryName, Loading, Metric, PageHeading, Pager, QueryState, Records } from './components.jsx';
 import { WebsiteRegister, SiteEditor, TimeFilters } from './site-controls.jsx';
 
 
@@ -18,12 +18,13 @@ export function Dashboard() {
   const [page, setPage] = useState(1);
   return <>
     <section className="welcome">
-      <div><span className="engine"><i className={health.data?.healthy ? 'running' : ''}/>{health.data?.healthy ? 'Monitoring active' : 'Scheduler inactive'}</span>
+      <div>{health.isPending ? <Loading label="Loading scheduler status…" inline/> : <span className="engine">
+        <i className={health.data?.healthy ? 'running' : ''}/>{health.isError ? 'Scheduler status unavailable' : health.data?.healthy ? 'Monitoring active' : 'Scheduler inactive'}</span>}
         <h1>Monitoring overview</h1>
         <small>Last scheduler run · {date(health.data?.lastSuccessfulAt, user.timezone)}</small></div>
       <button className="button white" onClick={() => edit({})}><Plus size={20}/>Add website</button>
     </section>
-    <QueryState query={stats}>{data => <section className="metrics-grid" aria-label="Monitoring statistics">
+    <QueryState query={stats} loading="Loading uptime summary…">{data => <section className="metrics-grid" aria-label="Monitoring statistics">
       <Metric label="Total websites" value={data.total} icon={Globe2}/><Metric label="Websites up" value={data.up} icon={Check} tone="green"/>
       <Metric label="Websites down" value={data.down} icon={X} tone="red"/><Metric label="Paused" value={data.paused} icon={Pause} tone="amber"/>
       <Metric label="Avg. latest response" value={ms(data.response)} icon={Gauge} tone="blue"/><Metric label="Uptime · 24 hours" value={pct(data.uptime)} icon={Activity}/>
@@ -38,7 +39,7 @@ export function Dashboard() {
       {health.data.quota && <div className="notice"><AlertTriangle size={18}/>A notification quota was reached in the last 24 hours.</div>}
     </div>}
     <section className="monitor-list"><div className="section-heading"><div><h2>Websites</h2><p>Manage your monitors and see their latest results.</p></div></div>
-      <QueryState query={sites}>{data => {
+      <QueryState query={sites} loading="Loading monitored websites…">{data => {
         if (!data.items.length) return <div className="empty"><span className="empty-icon"><Globe2 size={42}/></span><h3>No websites yet</h3>
           <p>Add your first website and start monitoring its uptime.</p><button className="button primary" onClick={() => edit({})}><Plus size={18}/>Add website</button></div>;
         const compare = { recent: (a, b) => +(new Date(b.lastCheckedAt || 0)) - +(new Date(a.lastCheckedAt || 0)),
@@ -92,7 +93,7 @@ export function Incidents() {
       <label>Status<select value={filters.status} onChange={event => update('status', event.target.value)}><option value="">All statuses</option><option value="active">Active</option><option value="resolved">Resolved</option></select></label>
       <TimeFilters from={filters.from} to={filters.to} onFrom={value => update('from', value)} onTo={value => update('to', value)}/>
     </div>
-    <QueryState query={query}>{data => {
+    <QueryState query={query} loading="Loading incidents…">{data => {
       if (!data.counts.length) return <div className="empty">
         <h3>No confirmed incidents yet</h3>
         <p>When two-check protection is on, a website can appear as Down after its first failed check. An incident opens after the next check also fails.</p>

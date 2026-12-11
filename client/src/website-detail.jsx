@@ -29,7 +29,7 @@ export function WebsiteDetail() {
   const history = useData(base + '/history' + queryString({ ...filter, page: historyPage }), { enabled: query.isSuccess });
   const incidents = useData(base + '/incidents?page=' + incidentPage, { enabled: query.isSuccess });
   return <><Link className="back-link" to="/dashboard"><ArrowLeft size={17}/>Overview</Link>
-    <QueryState query={query}>{site => <>
+    <QueryState query={query} loading="Loading website details…">{site => <>
       <PageHeading title={site.name}><div className="button-row"><Status status={site.status}/>
         <Link className="button" to={base + '/security'}>Security report</Link></div></PageHeading>
       <div className="panel"><a className="external" href={site.url} target="_blank" rel="noopener noreferrer">{site.url}<ArrowUpRight size={16}/></a>
@@ -41,7 +41,7 @@ export function WebsiteDetail() {
       <section className="panel"><div className="section-heading"><div><h2>Uptime and response</h2><p>Observed availability from completed checks.</p></div>
         <select aria-label="Analytics date range" value={days} onChange={event => setDays(Number(event.target.value))}>
           <option value={1}>Last 24 hours</option><option value={7}>Last 7 days</option><option value={30}>Last 30 days</option></select></div>
-        <QueryState query={analytics}>{data => <><Facts fields={{ 'Observed uptime': pct(data.uptime), 'Successful checks': data.up,
+        <QueryState query={analytics} loading="Loading uptime analytics…">{data => <><Facts fields={{ 'Observed uptime': pct(data.uptime), 'Successful checks': data.up,
           'Failed checks': data.down, 'Completed checks': data.completed, 'Unknown results': data.unknown, Incidents: data.incidentCount,
           'Estimated downtime': duration(data.downtime), 'Observed gaps': data.gaps.length,
           'Average measured response': ms(data.response?.average), 'Min / max response': ms(data.response?.min) + ' / ' + ms(data.response?.max),
@@ -54,7 +54,7 @@ export function WebsiteDetail() {
         {data.gaps.length > 0 && <details><summary>Missing monitoring periods</summary><ul>{data.gaps.map(gap => <li key={gap.start}>{date(gap.start, zone)} – {date(gap.end, zone)}</li>)}</ul></details>}</>}</QueryState>
       </section>
       <section className="panel"><h2><ShieldCheck size={20}/> SSL certificate</h2>
-        <QueryState query={ssl}>{data => <>{data.expiring && <div className="notice">{data.daysRemaining < 0 ? 'Certificate expired' : 'Certificate expiration is approaching'}</div>}
+        <QueryState query={ssl} loading="Loading SSL certificate…">{data => <>{data.expiring && <div className="notice">{data.daysRemaining < 0 ? 'Certificate expired' : 'Certificate expiration is approaching'}</div>}
           <Facts fields={{ Status: data.status + (data.message ? ' · ' + data.message : ''),
             Issuer: data.issuer || '—', 'Valid from': date(data.validFrom, zone), Expiration: date(data.expiresAt, zone),
             'Days remaining': data.daysRemaining ?? '—', 'Last inspected': date(data.lastCheckedAt, zone),
@@ -64,11 +64,11 @@ export function WebsiteDetail() {
         <div className="filters"><label>Status<select value={status} onChange={event => { setStatus(event.target.value); setHistoryPage(1); }}>
           <option value="">All results</option><option>UP</option><option>DOWN</option><option>UNKNOWN</option></select></label>
           <TimeFilters from={from} to={to} onFrom={value => { setFrom(value); setHistoryPage(1); }} onTo={value => { setTo(value); setHistoryPage(1); }}/></div>
-        <QueryState query={history}>{data => <><Records columns={['Checked at', 'Status', 'HTTP', 'Response time', 'Message']}
+        <QueryState query={history} loading="Loading monitoring history…">{data => <><Records columns={['Checked at', 'Status', 'HTTP', 'Response time', 'Message']}
           rows={data.items.map(row => [row._id, date(row.checkedAt, zone), <Status status={row.status}/>, row.statusCode ?? '—', ms(row.responseTimeMs), row.message])}/>
           <Pager data={data} setPage={setHistoryPage}/></>}</QueryState>
       </section>
-      <section className="panel"><h2>Incident history</h2><QueryState query={incidents}>{data => <IncidentTable data={data} user={user} setPage={setIncidentPage}/>}</QueryState></section>
+      <section className="panel"><h2>Incident history</h2><QueryState query={incidents} loading="Loading incident history…">{data => <IncidentTable data={data} user={user} setPage={setIncidentPage}/>}</QueryState></section>
     </>}</QueryState>
     {editor && <SiteEditor site={editor} user={user} close={() => edit(null)}/>}
   </>;
