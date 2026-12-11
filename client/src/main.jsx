@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Link, NavLink, Navigate, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
-import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
+import { BrowserRouter, Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { QueryCache, QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -26,7 +26,17 @@ navigator.serviceWorker?.addEventListener('message', ({ data }) => {
     action: { label: 'Open', onClick: () => location.assign(data.path) } });
 });
 const WebsiteDetail = lazy(() => import('./website-detail.jsx').then(module => ({ default: module.WebsiteDetail })));
-const cache = new QueryClient({ defaultOptions: { queries: { staleTime: 10000, retry: false } } });
+const sessionKey = ['/auth/me'];
+const cache = new QueryClient({
+  defaultOptions: { queries: { staleTime: 10000, retry: false } },
+  queryCache: new QueryCache({
+    onError(error, query) {
+      if (error.status === 401 && query.queryKey[0] !== sessionKey[0] && cache.getQueryData(sessionKey)?.user) {
+        void cache.invalidateQueries({ queryKey: sessionKey, exact: true }, { cancelRefetch: false });
+      }
+    },
+  }),
+});
 
 function Frame({ user }) {
   const navigate = useNavigate();
@@ -48,8 +58,9 @@ function Frame({ user }) {
   const logout = useAction(async () => {
     await api('/auth/logout', 'POST', { deviceId: savedDevice(user)?.id });
     localStorage.removeItem('upwatch-device:' + user.id);
-    client.removeQueries({ predicate: query => query.queryKey[0] !== '/auth/me' });
-    client.setQueryData(['/auth/me'], { user: null });
+    await client.cancelQueries({ queryKey: sessionKey, exact: true });
+    client.removeQueries({ predicate: query => query.queryKey[0] !== sessionKey[0] });
+    client.setQueryData(sessionKey, { user: null });
     navigate('/login');
   });
   return <div className="app">
@@ -102,8 +113,9 @@ function Access({ register = false }) {
   const action = useAction(async values => {
     const result = await api('/auth/' + (register ? 'register' : 'login'), 'POST', { ...values,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
-    client.removeQueries({ predicate: query => query.queryKey[0] !== '/auth/me' });
-    client.setQueryData(['/auth/me'], result);
+    await client.cancelQueries({ queryKey: sessionKey, exact: true });
+    client.removeQueries({ predicate: query => query.queryKey[0] !== sessionKey[0] });
+    client.setQueryData(sessionKey, result);
     navigate('/dashboard', { replace: true });
   });
   const password = watch('password') || '';
@@ -129,9 +141,21 @@ function Access({ register = false }) {
   </div></section></div>;
 }
 function Application() {
-  const auth = useData('/auth/me');
-  if (auth.isPending) return <div className="auth-loading"><Logo/><div className="skeleton"/></div>;
-  if (auth.isError && auth.error.status !== 401) return <div className="auth-loading"><Logo/><QueryState query={auth}/></div>;
+  const { pathname } = useLocation();
+  const auth = useQuery({
+    queryKey: sessionKey,
+    refetchOnWindowFocus: false,
+    queryFn: async ({ signal }) => {
+      try { return await api('/auth/me', 'GET', undefined, { signal }); }
+      catch (error) {
+        if (error.status === 401) return { user: null };
+        throw error;
+      }
+    },
+  });
+  const publicPage = pathname === '/login' || pathname === '/register';
+  if (auth.isPending && !publicPage) return <div className="auth-loading"><Logo/><div className="skeleton"/></div>;
+  if (auth.isError && !auth.data && !publicPage) return <div className="auth-loading"><Logo/><QueryState query={auth}/></div>;
   const user = auth.data?.user;
   return <Routes>
     <Route path="/login" element={user ? <Navigate to="/dashboard" replace/> : <Access key="login"/>}/>

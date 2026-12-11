@@ -1,15 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 let csrf;
-export async function api(path, method = 'GET', body) {
+export async function api(path, method = 'GET', body, { signal } = {}) {
   let response;
   try {
-    response = await fetch('/api' + path, { method,
+    response = await fetch('/api' + path, { method, signal,
       headers: { 'X-UpWatch': '1', ...(csrf && { 'X-CSRF-Token': csrf }), ...(body !== undefined && { 'Content-Type': 'application/json' }) },
       ...(body !== undefined && { body: JSON.stringify(body) }), cache: 'no-store',
     });
-  } catch { throw new Error('Cannot reach UpWatch. Check your internet connection and retry.'); }
+  } catch {
+    signal?.throwIfAborted();
+    throw new Error('Cannot reach UpWatch. Check your internet connection and retry.');
+  }
   const result = await response.json().catch(() => ({}));
+  signal?.throwIfAborted();
   if (!response.ok) throw Object.assign(new Error(result.error || 'Request could not be completed'), { status: response.status });
   if (result.csrf) csrf = result.csrf;
   return result;
